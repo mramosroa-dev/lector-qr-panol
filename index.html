@@ -4,82 +4,206 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lector QR Pañol</title>
+
   <script src="https://unpkg.com/html5-qrcode"></script>
+
   <style>
     body {
-      font-family: Arial;
+      font-family: Arial, sans-serif;
       text-align: center;
       padding: 20px;
       background: #f2f2f2;
     }
-    button {
-      padding: 14px;
-      margin: 10px;
-      font-size: 17px;
-    }
-    #lector {
-      max-width: 400px;
+
+    .contenedor {
+      max-width: 500px;
       margin: auto;
+      background: white;
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 3px 12px #ccc;
     }
-    #resultado {
-      font-size: 20px;
+
+    h2 {
+      color: #173b35;
+    }
+
+    button {
+      width: 100%;
+      padding: 15px;
+      margin-top: 12px;
+      font-size: 17px;
       font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      background: #18794e;
+      color: white;
+    }
+
+    button:disabled {
+      background: #888;
+    }
+
+    #lector {
+      width: 100%;
+      margin: 15px auto;
+    }
+
+    #resultado {
+      padding: 15px;
+      background: #eef7ef;
+      border-radius: 8px;
       overflow-wrap: anywhere;
+      font-weight: bold;
     }
   </style>
 </head>
+
 <body>
+
+<div class="contenedor">
+
   <h2>LECTOR QR PAÑOL</h2>
+
+  <p>Escanea la tarjeta del trabajador o el insumo.</p>
+
   <div id="lector"></div>
-  <p id="resultado">Presiona iniciar para escanear.</p>
-  <button onclick="iniciar()">INICIAR CÁMARA</button>
-  <button onclick="detener()">DETENER</button>
-  <button onclick="copiar()">COPIAR CÓDIGO</button>
 
-  <script>
-    let lector = new Html5Qrcode("lector");
-    let codigoLeido = "";
+  <p id="resultado">Presiona INICIAR CÁMARA.</p>
 
-    function iniciar() {
-      lector.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: 250 },
-        codigo => {
-  codigoLeido = codigo;
+  <button id="btnIniciar" onclick="iniciar()">
+    INICIAR CÁMARA
+  </button>
 
-  document.getElementById("resultado").innerText =
-    "Código leído: " + codigo + " | Enviando...";
+  <button onclick="detener()" style="background:#a83232">
+    DETENER CÁMARA
+  </button>
 
-  const envio = new Image();
+</div>
 
-  envio.src =
-    "https://script.google.com/macros/s/AKfycbwDNYcOmFstnIWWttJqyzJQwdLf5rcZnhkiBQyStSWRNmHvbQBY8rGUAaVfeX525wvuNg/exec?modo=guardar&codigo="
-    + encodeURIComponent(codigo)
-    + "&t=" + Date.now();
+<script>
+  const URL_SCRIPT =
+    'https://script.google.com/macros/s/AKfycbwDNYcOmFstnIWWttJqyzJQwdLf5rcZnhkiBQyStSWRNmHvbQBY8rGUAaVfeX525wvuNg/exec';
 
-  detener();
-}
-        }
-      ).catch(error => {
-        document.getElementById("resultado").innerText =
-          "Error de cámara: " + error;
+  let lector = null;
+  let iniciando = false;
+  let procesando = false;
+
+  function estado(mensaje) {
+    document.getElementById('resultado').innerText = mensaje;
+  }
+
+  function iniciar() {
+
+    if (iniciando || (lector && lector.isScanning)) {
+      return;
+    }
+
+    if (typeof Html5Qrcode === 'undefined') {
+      estado('ERROR: No se pudo cargar la biblioteca QR.');
+      return;
+    }
+
+    if (!window.isSecureContext) {
+      estado('ERROR: Esta página necesita HTTPS.');
+      return;
+    }
+
+    iniciando = true;
+    procesando = false;
+
+    document.getElementById('btnIniciar').disabled = true;
+
+    estado('Solicitando acceso a la cámara...');
+
+    if (!lector) {
+      lector = new Html5Qrcode('lector');
+    }
+
+    lector.start(
+      { facingMode: 'environment' },
+      {
+        fps: 10,
+        qrbox: { width: 250, height: 250 },
+        aspectRatio: 1
+      },
+      codigo => {
+        if (procesando) return;
+
+        procesando = true;
+
+        estado('Código leído: ' + codigo + '. Enviando...');
+
+        enviarCodigo(codigo);
+      }
+    )
+    .then(() => {
+      iniciando = false;
+      estado('Cámara activada. Apunta al código QR.');
+      document.getElementById('btnIniciar').disabled = false;
+    })
+    .catch(error => {
+      iniciando = false;
+      procesando = false;
+
+      document.getElementById('btnIniciar').disabled = false;
+
+      estado('ERROR DE CÁMARA: ' + error);
+    });
+  }
+
+
+  function enviarCodigo(codigo) {
+
+    const imagen = new Image();
+
+    const url = URL_SCRIPT
+      + '?modo=guardar'
+      + '&codigo=' + encodeURIComponent(codigo)
+      + '&t=' + Date.now();
+
+    imagen.onload = () => {
+      estado('Lectura enviada. Puedes iniciar otro escaneo.');
+    };
+
+    imagen.onerror = () => {
+      // El servidor devuelve texto, no una imagen.
+      // Este evento no confirma si se guardó o no.
+      estado('Lectura enviada. Verifica el registro en la aplicación.');
+    };
+
+    imagen.src = url;
+
+    if (lector && lector.isScanning) {
+      lector.stop().catch(error => {
+        console.log('Aviso al detener cámara:', error);
       });
     }
 
-    function detener() {
-      if (lector.isScanning) {
-        lector.stop();
-      }
-    }
+    document.getElementById('btnIniciar').disabled = false;
+  }
 
-    function copiar() {
-      if (codigoLeido) {
-        navigator.clipboard.writeText(codigoLeido);
-        alert("Código copiado");
-      } else {
-        alert("Primero escanea un código");
-      }
+
+  function detener() {
+
+    procesando = false;
+
+    if (lector && lector.isScanning) {
+      lector.stop()
+        .then(() => {
+          estado('Cámara detenida.');
+          document.getElementById('btnIniciar').disabled = false;
+        })
+        .catch(error => {
+          estado('Error al detener cámara: ' + error);
+        });
+    } else {
+      estado('La cámara está detenida.');
+      document.getElementById('btnIniciar').disabled = false;
     }
-  </script>
+  }
+
+</script>
+
 </body>
 </html>
