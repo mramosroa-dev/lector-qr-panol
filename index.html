@@ -45,10 +45,20 @@
         { facingMode: "environment" },
         { fps: 10, qrbox: 250 },
         codigo => {
-          codigoLeido = codigo;
-          document.getElementById("resultado").innerText =
-            "Código leído: " + codigo;
-          detener();
+  codigoLeido = codigo;
+
+  document.getElementById("resultado").innerText =
+    "Código leído: " + codigo + " | Enviando...";
+
+  const envio = new Image();
+
+  envio.src =
+    "https://script.google.com/macros/s/AKfycbwDNYcOmFstnIWWttJqyzJQwdLf5rcZnhkiBQyStSWRNmHvbQBY8rGUAaVfeX525wvuNg/exec?modo=guardar&codigo="
+    + encodeURIComponent(codigo)
+    + "&t=" + Date.now();
+
+  detener();
+}
         }
       ).catch(error => {
         document.getElementById("resultado").innerText =
