@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lector QR Pañol</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body {
+      font-family: Arial;
+      text-align: center;
+      padding: 20px;
+      background: #f2f2f2;
+    }
+    button {
+      padding: 14px;
+      margin: 10px;
+      font-size: 17px;
+    }
+    #lector {
+      max-width: 400px;
+      margin: auto;
+    }
+    #resultado {
+      font-size: 20px;
+      font-weight: bold;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+  <h2>LECTOR QR PAÑOL</h2>
+  <div id="lector"></div>
+  <p id="resultado">Presiona iniciar para escanear.</p>
+  <button onclick="iniciar()">INICIAR CÁMARA</button>
+  <button onclick="detener()">DETENER</button>
+  <button onclick="copiar()">COPIAR CÓDIGO</button>
+
+  <script>
+    let lector = new Html5Qrcode("lector");
+    let codigoLeido = "";
+
+    function iniciar() {
+      lector.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: 250 },
+        codigo => {
+          codigoLeido = codigo;
+          document.getElementById("resultado").innerText =
+            "Código leído: " + codigo;
+          detener();
+        }
+      ).catch(error => {
+        document.getElementById("resultado").innerText =
+          "Error de cámara: " + error;
+      });
+    }
+
+    function detener() {
+      if (lector.isScanning) {
+        lector.stop();
+      }
+    }
+
+    function copiar() {
+      if (codigoLeido) {
+        navigator.clipboard.writeText(codigoLeido);
+        alert("Código copiado");
+      } else {
+        alert("Primero escanea un código");
+      }
+    }
+  </script>
+</body>
+</html>
